@@ -1,0 +1,40 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Захищений розділ</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body class="<%= theme %>">
+    <main class="container">
+        <div class="card">
+            <div class="card-header">
+                <h1>🔒 Захищений розділ</h1>
+            </div>
+
+            <div class="card-body">
+                <p>
+                    Вітаємо,
+                    <strong><%= username %></strong>!
+                </p>
+
+                <p>Ця сторінка доступна лише авторизованим користувачам.</p>
+
+                <nav class="navigation">
+                    <a href="/" class="nav-link">🏠 На головну</a>
+                    <a href="/users" class="nav-link">👥 Користувачі</a>
+                    <a href="/articles" class="nav-link">📚 Статті</a>
+
+                    <form action="/logout" method="POST">
+                        <button type="submit" class="nav-link">Вийти</button>
+                    </form>
+                </nav>
+            </div>
+        </div>
+    </main>
+</body>
+</html>
