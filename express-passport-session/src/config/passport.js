@@ -1,6 +1,8 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 
+import { config } from "./env.js";
 import { authService } from "../services/auth-service.js";
 
 export function configurePassport() {
@@ -29,6 +31,35 @@ export function configurePassport() {
             },
         ),
     );
+
+    if (config.google.enabled) {
+        passport.use(
+            "google",
+            new GoogleStrategy(
+                {
+                    clientID: config.google.clientId,
+                    clientSecret: config.google.clientSecret,
+                    callbackURL: config.google.callbackUrl,
+                    scope: ["profile", "email"],
+                    state: true,
+                },
+                async (accessToken, refreshToken, profile, done) => {
+                    try {
+                        const account = authService.loginWithGoogle({
+                            googleId: profile.id,
+                            email: profile.emails?.[0]?.value,
+                            emailVerified:
+                                profile._json?.email_verified === true,
+                        });
+
+                        return done(null, account);
+                    } catch (error) {
+                        return done(error);
+                    }
+                },
+            ),
+        );
+    }
 
     passport.serializeUser((account, done) => {
         try {

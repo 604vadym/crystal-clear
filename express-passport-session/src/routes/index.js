@@ -11,6 +11,7 @@ import registerRouter from "./register.js";
 import logoutRouter from "./logout.js";
 import protectedRouter from "./protected.js";
 import passwordResetRouter from "./password-reset.js";
+import googleAuthRouter from "./google-auth.js";
 
 const router = express.Router();
 
@@ -25,9 +26,9 @@ router.use("/theme", themeRouter);
 router.use("/login", loginRouter);
 router.use("/register", registerRouter);
 router.use("/logout", logoutRouter);
+router.use("/auth/google", googleAuthRouter);
 
 router.use("/", passwordResetRouter);
-router.use("/", rootRouter);
 
 router.use("/protected", protectedRouter);
 

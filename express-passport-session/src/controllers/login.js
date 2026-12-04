@@ -1,10 +1,13 @@
 import passport from "passport";
 
+import { config } from "../config/env.js";
 import { HttpError } from "../utils/http-error.js";
 
 export const getLoginHandler = (req, res) => {
     return res.render("ejs/login.ejs", {
         theme: res.locals.theme ?? "light",
+        googleAuthEnabled: config.google.enabled,
+        googleAuthError: req.query.error === "google",
     });
 };
 

@@ -147,6 +147,18 @@ if (Boolean(smtp.user) !== Boolean(smtp.password)) {
     throw new Error("SMTP_USER and SMTP_PASSWORD must be configured together.");
 }
 
+const google = Object.freeze({
+    clientId: getString("GOOGLE_CLIENT_ID", ""),
+    clientSecret: getString("GOOGLE_CLIENT_SECRET", ""),
+    callbackUrl: `${parsedAppBaseUrl.origin}/auth/google/callback`,
+});
+
+if (Boolean(google.clientId) !== Boolean(google.clientSecret)) {
+    throw new Error(
+        "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together.",
+    );
+}
+
 export const config = Object.freeze({
     nodeEnv,
     isProduction: nodeEnv === "production",
@@ -202,6 +214,11 @@ export const config = Object.freeze({
             1,
             100,
         ),
+    }),
+
+    google: Object.freeze({
+        ...google,
+        enabled: Boolean(google.clientId && google.clientSecret),
     }),
 
     mail: smtp,

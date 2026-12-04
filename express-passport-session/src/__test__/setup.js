@@ -17,6 +17,8 @@ process.env.SMTP_HOST = "";
 process.env.SMTP_USER = "";
 process.env.SMTP_PASSWORD = "";
 process.env.SMTP_FROM = "";
+process.env.SMTP_PORT = "587";
+process.env.SMTP_SECURE = "false";
 
 process.env.APP_BASE_URL = "http://localhost:3000";
 
@@ -24,3 +26,6 @@ process.env.PASSWORD_RESET_TOKEN_TTL_MS = "900000";
 process.env.PASSWORD_RESET_WINDOW_MS = "900000";
 process.env.PASSWORD_RESET_REQUEST_MAX_ATTEMPTS = "100";
 process.env.PASSWORD_RESET_MAX_ATTEMPTS = "100";
+
+process.env.GOOGLE_CLIENT_ID = "";
+process.env.GOOGLE_CLIENT_SECRET = "";

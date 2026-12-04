@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="uk">
   <head>
@@ -43,6 +44,19 @@
 
             <button type="submit">Увійти</button>
           </form>
+
+          <% if (googleAuthError) { %>
+            <p class="error" role="alert">
+              Не вдалося увійти через Google. Спробуйте ще раз.
+            </p>
+          <% } %>
+
+          <% if (googleAuthEnabled) { %>
+            <div>
+              <p>Або увійдіть за допомогою:</p>
+              <a href="/auth/google">Увійти через Google</a>
+            </div>
+          <% } %>
 
           <p>
             <a href="/forgot-password">Забули пароль?</a>
