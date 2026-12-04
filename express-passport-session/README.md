@@ -1,4 +1,4 @@
-# Static Files, Cookies and Passport Session Authentication
+# Express.js Server with Passport Authentication and Session Management
 
 ## Description
 
