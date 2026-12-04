@@ -6,6 +6,9 @@ const USERNAME_MAX_LENGTH = 30;
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 128;
 
+const EMAIL_MAX_LENGTH = 254;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const USERNAME_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 
 export function normalizeUsername(value) {
@@ -39,15 +42,34 @@ export function validateUsername(value) {
     return username;
 }
 
+export function normalizeEmail(value) {
+    if (typeof value !== "string") {
+        throw new HttpError(400, "Email must be a string.");
+    }
+
+    return value.trim().toLowerCase();
+}
+
+export function validateEmail(value) {
+    const email = normalizeEmail(value);
+
+    if (
+        email.length === 0 ||
+        email.length > EMAIL_MAX_LENGTH ||
+        !EMAIL_PATTERN.test(email)
+    ) {
+        throw new HttpError(400, "Invalid email address.");
+    }
+
+    return email;
+}
+
 export function validatePassword(value, { registration = false } = {}) {
     if (typeof value !== "string") {
         throw new HttpError(400, "Password must be a string.");
     }
 
-    if (
-        value.length === 0 ||
-        value.length > PASSWORD_MAX_LENGTH
-    ) {
+    if (value.length === 0 || value.length > PASSWORD_MAX_LENGTH) {
         throw new HttpError(
             400,
             `Password must contain between 1 and ${PASSWORD_MAX_LENGTH} characters.`,
@@ -65,11 +87,7 @@ export function validatePassword(value, { registration = false } = {}) {
 }
 
 function validateCredentialsBody(body) {
-    if (
-        body === null ||
-        typeof body !== "object" ||
-        Array.isArray(body)
-    ) {
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
         throw new HttpError(400, "Request body must be an object.");
     }
 
@@ -80,6 +98,7 @@ export function validateRegistrationCredentials(body) {
     const data = validateCredentialsBody(body);
 
     return Object.freeze({
+        email: validateEmail(data.email),
         username: validateUsername(data.username),
         password: validatePassword(data.password, {
             registration: true,
@@ -91,7 +110,7 @@ export function validateLoginCredentials(body) {
     const data = validateCredentialsBody(body);
 
     return Object.freeze({
-        username: validateUsername(data.username),
+        email: validateEmail(data.email),
         password: validatePassword(data.password),
     });
 }
@@ -105,11 +124,7 @@ export function validateTheme(value) {
 }
 
 export function validateResourceId(value) {
-    if (
-        typeof value !== "string" ||
-        value.length === 0 ||
-        value.length > 128
-    ) {
+    if (typeof value !== "string" || value.length === 0 || value.length > 128) {
         throw new HttpError(400, "Invalid resource ID.");
     }
 

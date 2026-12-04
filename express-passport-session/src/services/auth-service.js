@@ -31,37 +31,42 @@ export class AuthService {
     }
 
     async register(body) {
-        const { username, password } = validateRegistrationCredentials(body);
+        const { email, username, password } =
+            validateRegistrationCredentials(body);
 
-        if (this.#repository.findByUsername(username)) {
-            throw new HttpError(409, "Username is already registered.");
+        if (this.#repository.findByEmail(email)) {
+            throw new HttpError(409, "Email is already registered.");
         }
 
         const passwordHash = await hashPassword(password);
 
         const account = this.#repository.create({
+            email,
             username,
             passwordHash,
         });
 
         if (!account) {
-            throw new HttpError(409, "Username is already registered.");
+            throw new HttpError(
+                409,
+                "Email or username is already registered.",
+            );
         }
 
         return account;
     }
 
     async login(body) {
-        const { username, password } = validateLoginCredentials(body);
+        const { email, password } = validateLoginCredentials(body);
 
-        const storedAccount = this.#repository.findByUsername(username);
+        const storedAccount = this.#repository.findByEmail(email);
 
         if (!storedAccount) {
             const dummyHash = await getDummyPasswordHash();
 
             await verifyPassword(password, dummyHash);
 
-            throw new HttpError(401, "Invalid username or password.");
+            throw new HttpError(401, "Invalid email or password.");
         }
 
         const passwordIsValid = await verifyPassword(
@@ -70,13 +75,13 @@ export class AuthService {
         );
 
         if (!passwordIsValid) {
-            throw new HttpError(401, "Invalid username or password.");
+            throw new HttpError(401, "Invalid email or password.");
         }
 
         const account = this.#repository.findById(storedAccount.id);
 
         if (!account) {
-            throw new HttpError(401, "Invalid username or password.");
+            throw new HttpError(401, "Invalid email or password.");
         }
 
         return account;

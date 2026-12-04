@@ -6,22 +6,28 @@ import { authService } from "../services/auth-service.js";
 export function configurePassport() {
     passport.use(
         "local",
-        new LocalStrategy(async (username, password, done) => {
-            try {
-                const account = await authService.login({
-                    username,
-                    password,
-                });
+        new LocalStrategy(
+            {
+                usernameField: "email",
+                passwordField: "password",
+            },
+            async (email, password, done) => {
+                try {
+                    const account = await authService.login({
+                        email,
+                        password,
+                    });
 
-                return done(null, account);
-            } catch (error) {
-                if (error.statusCode === 401) {
-                    return done(null, false);
+                    return done(null, account);
+                } catch (error) {
+                    if (error.statusCode === 401) {
+                        return done(null, false);
+                    }
+
+                    return done(error);
                 }
-
-                return done(error);
-            }
-        }),
+            },
+        ),
     );
 
     passport.serializeUser((account, done) => {

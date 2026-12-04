@@ -9,6 +9,7 @@ import { SESSION_COOKIE_NAME } from "../config/security.js";
 const TEST_HOST = "example.test";
 const TEST_ORIGIN = `http://${TEST_HOST}`;
 
+const TEST_EMAIL = "passport-login@example.test";
 const TEST_PASSWORD = "TestPassword123!";
 
 let account;
@@ -49,6 +50,7 @@ function expectSessionCookie(response) {
 
 beforeAll(async () => {
     account = await authService.register({
+        email: TEST_EMAIL,
         username: "passport_login_test",
         password: TEST_PASSWORD,
     });
@@ -69,7 +71,7 @@ describe("Passport session authentication", () => {
         const agent = request.agent(app);
 
         const loginResponse = await createFormRequest(agent, "/login").send({
-            username: account.username,
+            email: account.email,
             password: TEST_PASSWORD,
         });
 
@@ -84,38 +86,47 @@ describe("Passport session authentication", () => {
         expect(protectedResponse.text).toContain(account.username);
     });
 
+    it("authenticates an email regardless of letter case", async () => {
+        const agent = request.agent(app);
+
+        const response = await createFormRequest(agent, "/login").send({
+            email: account.email.toUpperCase(),
+            password: TEST_PASSWORD,
+        });
+
+        expect(response.status).toBe(303);
+        expect(response.headers.location).toBe("/protected");
+    });
+
     it("rejects an incorrect password", async () => {
         const agent = request.agent(app);
 
         const response = await createFormRequest(agent, "/login").send({
-            username: account.username,
+            email: account.email,
             password: "IncorrectPassword123!",
         });
 
         expect(response.status).toBe(401);
-        expect(response.body.error.message).toBe(
-            "Invalid username or password.",
-        );
+        expect(response.body.error.message).toBe("Invalid email or password.");
     });
 
-    it("rejects a nonexistent username", async () => {
+    it("rejects a nonexistent email", async () => {
         const agent = request.agent(app);
 
         const response = await createFormRequest(agent, "/login").send({
-            username: "unknown_passport_user",
+            email: "unknown@example.test",
             password: TEST_PASSWORD,
         });
 
         expect(response.status).toBe(401);
-        expect(response.body.error.message).toBe(
-            "Invalid username or password.",
-        );
+        expect(response.body.error.message).toBe("Invalid email or password.");
     });
 
     it("registers a user and automatically authenticates the new account", async () => {
         const agent = request.agent(app);
 
         const response = await createFormRequest(agent, "/register").send({
+            email: "passport-register@example.test",
             username: "passport_register_test",
             password: TEST_PASSWORD,
         });
@@ -135,7 +146,7 @@ describe("Passport session authentication", () => {
         const agent = request.agent(app);
 
         const loginResponse = await createFormRequest(agent, "/login").send({
-            username: account.username,
+            email: account.email,
             password: TEST_PASSWORD,
         });
 
@@ -180,7 +191,7 @@ describe("CSRF protection", () => {
             .set("Accept", "application/json")
             .type("form")
             .send({
-                username: account.username,
+                email: account.email,
                 password: TEST_PASSWORD,
             });
 
@@ -197,7 +208,7 @@ describe("CSRF protection", () => {
             .set("Accept", "application/json")
             .type("form")
             .send({
-                username: account.username,
+                email: account.email,
                 password: TEST_PASSWORD,
             });
 
@@ -214,7 +225,7 @@ describe("CSRF protection", () => {
             .set("Accept", "application/json")
             .type("form")
             .send({
-                username: account.username,
+                email: account.email,
                 password: TEST_PASSWORD,
             });
 

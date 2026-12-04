@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 
 export class AccountRepository {
     #accounts = new Map();
+    #accountsByEmail = new Map();
     #accountsByUsername = new Map();
 
-    create({ username, passwordHash } = {}) {
+    create({ email, username, passwordHash } = {}) {
         if (
+            typeof email !== "string" ||
+            email.length === 0 ||
             typeof username !== "string" ||
             username.length === 0 ||
             typeof passwordHash !== "string" ||
@@ -14,31 +17,37 @@ export class AccountRepository {
             throw new TypeError("Invalid account data.");
         }
 
+        const emailKey = email.toLowerCase();
         const usernameKey = username.toLowerCase();
 
-        if (this.#accountsByUsername.has(usernameKey)) {
+        if (
+            this.#accountsByEmail.has(emailKey) ||
+            this.#accountsByUsername.has(usernameKey)
+        ) {
             return null;
         }
 
         const account = {
             id: randomUUID(),
+            email,
             username,
             passwordHash,
             createdAt: new Date().toISOString(),
         };
 
         this.#accounts.set(account.id, account);
+        this.#accountsByEmail.set(emailKey, account.id);
         this.#accountsByUsername.set(usernameKey, account.id);
 
         return this.#toPublicAccount(account);
     }
 
-    findByUsername(username) {
-        if (typeof username !== "string") {
+    findByEmail(email) {
+        if (typeof email !== "string") {
             return null;
         }
 
-        const accountId = this.#accountsByUsername.get(username.toLowerCase());
+        const accountId = this.#accountsByEmail.get(email.toLowerCase());
 
         if (!accountId) {
             return null;
@@ -71,6 +80,7 @@ export class AccountRepository {
         }
 
         this.#accounts.delete(id);
+        this.#accountsByEmail.delete(account.email.toLowerCase());
         this.#accountsByUsername.delete(account.username.toLowerCase());
 
         return true;
@@ -78,12 +88,14 @@ export class AccountRepository {
 
     clear() {
         this.#accounts.clear();
+        this.#accountsByEmail.clear();
         this.#accountsByUsername.clear();
     }
 
     #toPublicAccount(account) {
         return Object.freeze({
             id: account.id,
+            email: account.email,
             username: account.username,
             createdAt: account.createdAt,
         });

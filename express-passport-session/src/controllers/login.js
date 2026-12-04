@@ -15,7 +15,7 @@ export function postLoginHandler(req, res, next) {
         }
 
         if (!account) {
-            return next(new HttpError(401, "Invalid username or password."));
+            return next(new HttpError(401, "Invalid email or password."));
         }
 
         req.logIn(account, (loginError) => {
