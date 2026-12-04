@@ -32,6 +32,7 @@ export class AccountRepository {
             email,
             username,
             passwordHash,
+            sessionVersion: 0,
             createdAt: new Date().toISOString(),
         };
 
@@ -66,6 +67,44 @@ export class AccountRepository {
         const account = this.#accounts.get(id);
 
         return account ? this.#toPublicAccount(account) : null;
+    }
+
+    findSessionIdentity(id) {
+        if (typeof id !== "string") {
+            return null;
+        }
+
+        const account = this.#accounts.get(id);
+
+        if (!account) {
+            return null;
+        }
+
+        return Object.freeze({
+            id: account.id,
+            sessionVersion: account.sessionVersion,
+        });
+    }
+
+    updatePasswordHash(id, passwordHash) {
+        if (
+            typeof id !== "string" ||
+            typeof passwordHash !== "string" ||
+            passwordHash.length === 0
+        ) {
+            throw new TypeError("Invalid password update data.");
+        }
+
+        const account = this.#accounts.get(id);
+
+        if (!account) {
+            return false;
+        }
+
+        account.passwordHash = passwordHash;
+        account.sessionVersion++;
+
+        return true;
     }
 
     delete(id) {

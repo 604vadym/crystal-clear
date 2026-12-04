@@ -31,12 +31,42 @@ export function configurePassport() {
     );
 
     passport.serializeUser((account, done) => {
-        done(null, account.id);
+        try {
+            const identity = authService.findSessionIdentity(account.id);
+
+            if (!identity) {
+                return done(new Error("Account session identity not found."));
+            }
+
+            return done(null, identity);
+        } catch (error) {
+            return done(error);
+        }
     });
 
-    passport.deserializeUser((accountId, done) => {
+    passport.deserializeUser((identity, done) => {
         try {
-            const account = authService.findAccountById(accountId);
+            if (
+                !identity ||
+                typeof identity !== "object" ||
+                typeof identity.id !== "string" ||
+                !Number.isSafeInteger(identity.sessionVersion)
+            ) {
+                return done(null, false);
+            }
+
+            const currentIdentity = authService.findSessionIdentity(
+                identity.id,
+            );
+
+            if (
+                !currentIdentity ||
+                currentIdentity.sessionVersion !== identity.sessionVersion
+            ) {
+                return done(null, false);
+            }
+
+            const account = authService.findAccountById(identity.id);
 
             return done(null, account || false);
         } catch (error) {

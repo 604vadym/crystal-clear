@@ -10,6 +10,7 @@ import loginRouter from "./login.js";
 import registerRouter from "./register.js";
 import logoutRouter from "./logout.js";
 import protectedRouter from "./protected.js";
+import passwordResetRouter from "./password-reset.js";
 
 const router = express.Router();
 
@@ -24,6 +25,9 @@ router.use("/theme", themeRouter);
 router.use("/login", loginRouter);
 router.use("/register", registerRouter);
 router.use("/logout", logoutRouter);
+
+router.use("/", passwordResetRouter);
+router.use("/", rootRouter);
 
 router.use("/protected", protectedRouter);
 

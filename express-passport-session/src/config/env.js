@@ -72,6 +72,38 @@ const nodeEnv = getEnum("NODE_ENV", "development", [
     "production",
 ]);
 
+const appBaseUrl = getString(
+    "APP_BASE_URL",
+    nodeEnv === "production" ? "" : "http://localhost:3000",
+);
+
+if (!appBaseUrl) {
+    throw new Error("APP_BASE_URL is required in production.");
+}
+
+let parsedAppBaseUrl;
+
+try {
+    parsedAppBaseUrl = new URL(appBaseUrl);
+} catch {
+    throw new Error("APP_BASE_URL must be a valid URL.");
+}
+
+if (
+    !["http:", "https:"].includes(parsedAppBaseUrl.protocol) ||
+    parsedAppBaseUrl.username ||
+    parsedAppBaseUrl.password ||
+    parsedAppBaseUrl.pathname !== "/" ||
+    parsedAppBaseUrl.search ||
+    parsedAppBaseUrl.hash
+) {
+    throw new Error("APP_BASE_URL must contain only an HTTP(S) origin.");
+}
+
+if (nodeEnv === "production" && parsedAppBaseUrl.protocol !== "https:") {
+    throw new Error("APP_BASE_URL must use HTTPS in production.");
+}
+
 const cookieSameSite = getEnum("COOKIE_SAME_SITE", "lax", [
     "strict",
     "lax",
@@ -134,6 +166,10 @@ export const config = Object.freeze({
         sameSite: cookieSameSite,
     }),
 
+    app: Object.freeze({
+        baseUrl: parsedAppBaseUrl.origin,
+    }),
+
     auth: Object.freeze({
         loginWindowMs: getInteger(
             "AUTH_LOGIN_WINDOW_MS",
@@ -142,6 +178,30 @@ export const config = Object.freeze({
             86400000,
         ),
         loginMaxAttempts: getInteger("AUTH_LOGIN_MAX_ATTEMPTS", 10, 1, 100),
+        passwordResetTokenTtlMs: getInteger(
+            "PASSWORD_RESET_TOKEN_TTL_MS",
+            900000,
+            60000,
+            3600000,
+        ),
+        passwordResetWindowMs: getInteger(
+            "PASSWORD_RESET_WINDOW_MS",
+            900000,
+            1000,
+            86400000,
+        ),
+        passwordResetRequestMaxAttempts: getInteger(
+            "PASSWORD_RESET_REQUEST_MAX_ATTEMPTS",
+            5,
+            1,
+            100,
+        ),
+        passwordResetMaxAttempts: getInteger(
+            "PASSWORD_RESET_MAX_ATTEMPTS",
+            10,
+            1,
+            100,
+        ),
     }),
 
     mail: smtp,
