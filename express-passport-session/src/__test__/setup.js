@@ -12,3 +12,8 @@ process.env.COOKIE_SAME_SITE = "lax";
 
 process.env.AUTH_LOGIN_WINDOW_MS = "900000";
 process.env.AUTH_LOGIN_MAX_ATTEMPTS = "10";
+
+process.env.SMTP_HOST = "";
+process.env.SMTP_USER = "";
+process.env.SMTP_PASSWORD = "";
+process.env.SMTP_FROM = "";

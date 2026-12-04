@@ -92,6 +92,29 @@ if (cookieSameSite === "none" && !cookieSecure) {
 
 const trustProxy = getInteger("TRUST_PROXY", 0, 0, 10);
 
+const smtp = Object.freeze({
+    host: getString("SMTP_HOST", ""),
+    port: getInteger("SMTP_PORT", 587, 1, 65535),
+    secure: getBoolean("SMTP_SECURE", false),
+    user: getString("SMTP_USER", ""),
+    password: getString("SMTP_PASSWORD", ""),
+    from: getString("SMTP_FROM", ""),
+});
+
+const smtpConfigured = [smtp.host, smtp.user, smtp.password, smtp.from].some(
+    Boolean,
+);
+
+if (smtpConfigured && (!smtp.host || !smtp.from)) {
+    throw new Error(
+        "SMTP_HOST and SMTP_FROM are required when SMTP is configured.",
+    );
+}
+
+if (Boolean(smtp.user) !== Boolean(smtp.password)) {
+    throw new Error("SMTP_USER and SMTP_PASSWORD must be configured together.");
+}
+
 export const config = Object.freeze({
     nodeEnv,
     isProduction: nodeEnv === "production",
@@ -120,4 +143,6 @@ export const config = Object.freeze({
         ),
         loginMaxAttempts: getInteger("AUTH_LOGIN_MAX_ATTEMPTS", 10, 1, 100),
     }),
+
+    mail: smtp,
 });
