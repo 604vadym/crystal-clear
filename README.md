@@ -1,15 +1,5 @@
 # Backend Development Projects
 
-<p align="center">
-  <img src="assets/gnu.svg" alt="GNU Project" width="280">
-</p>
-
-<p align="center">
-  <strong>In Support of GNU and Software Freedom</strong>
-  <br>
-  <em>Software should respect the freedom of its users.</em>
-</p>
-
 A collection of independent projects focused on backend development, server-side architecture, and practical implementation of web application functionality.
 
 The repository serves as a workspace for exploring and implementing various backend concepts, technologies, architectural approaches, and development practices.
@@ -74,5 +64,15 @@ Projects emphasize clear separation of responsibilities, explicit application be
 Implementation details and technology choices may differ depending on the objectives and requirements of each project.
 
 ## License
+
+<p align="center">
+  <img src="assets/gnu.svg" alt="GNU Project" width="280">
+</p>
+
+<p align="center">
+  <strong>In Support of GNU and Software Freedom</strong>
+  <br>
+  <em>Software should respect the freedom of its users.</em>
+</p>
 
 This repository is licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for the full license text.
