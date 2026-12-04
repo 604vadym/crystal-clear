@@ -4,19 +4,22 @@
 
 An Express.js application demonstrating static file serving, cookie-based user preferences, Passport authentication with server-side sessions, and security-focused middleware.
 
-The project combines the original coursework functionality with an extended authentication architecture and additional security, request-processing and error-handling mechanisms.
+The project combines the original coursework functionality with an extended authentication architecture and additional security, request-processing, account-management and error-handling mechanisms.
 
 The application includes:
 
 - **Static Files** – Serves public assets, including CSS stylesheets and a favicon, using Express static middleware.
 - **Cookies** – Uses `cookie-parser` to read cookies and stores the user's preferred website theme in a cookie.
-- **Passport Authentication** – Implements user registration and login using Passport Local Strategy and server-side sessions managed by `express-session`.
-- **Session Management** – Serializes authenticated account IDs into sessions, restores account information through Passport deserialization and destroys sessions on logout.
+- **Passport Authentication** – Implements email-based local authentication and optional Google OAuth 2.0 authentication using Passport and server-side sessions managed by `express-session`.
+- **Account Management** – Supports local account registration, Google account linking, account lookup and authentication through a dedicated account repository.
+- **Session Management** – Serializes account identity and session version information into sessions, restores account information through Passport deserialization and invalidates existing sessions after password changes.
 - **Password Security** – Uses Node.js `scrypt` to hash passwords and verify credentials with timing-safe comparison.
-- **Request Protection** – Includes same-origin request validation, authentication rate limiting and secure cookie configuration.
+- **Password Recovery** – Implements one-time password reset tokens, token expiration, password reset rate limiting and session revocation.
+- **Email Delivery** – Provides an optional SMTP mail service using Nodemailer for password recovery messages.
+- **Request Protection** – Includes same-origin request validation, authentication rate limiting, OAuth state validation and secure cookie configuration.
 - **Error Handling and Logging** – Provides centralized error handling and structured request logging without recording submitted credentials.
 - **User and Article Management** – Preserves the original CRUD functionality through HTML pages rendered with Pug and EJS and dedicated JSON API endpoints.
-- **Automated Testing** – Uses Vitest and Supertest for authentication, session management, password security and request protection tests.
+- **Automated Testing** – Uses Vitest and Supertest for repository, authentication, session management, Google OAuth, password recovery, email delivery and security tests.
 
 ## Static Files
 
@@ -54,7 +57,7 @@ Theme-changing requests are protected by same-origin request validation.
 
 ## Passport Session Authentication
 
-The application uses Passport.js with `passport-local` and `express-session` to implement session-based authentication.
+The application uses Passport.js with `passport-local`, optional `passport-google-oauth20` and `express-session` to implement session-based authentication.
 
 Authentication is based on server-side sessions rather than JSON Web Tokens.
 
@@ -62,12 +65,14 @@ Authentication is based on server-side sessions rather than JSON Web Tokens.
 
 The authentication flow consists of the following components:
 
-- **Passport Local Strategy** – Validates submitted usernames and passwords through the authentication service.
-- **Authentication Service** – Handles registration, credential validation, password hashing and account lookup.
-- **Account Repository** – Stores account records and provides account lookup by ID and username.
+- **Passport Local Strategy** – Authenticates users using email addresses and passwords.
+- **Passport Google OAuth 2.0 Strategy** – Provides optional authentication through Google when OAuth credentials are configured.
+- **Authentication Service** – Handles registration, credential validation, password hashing, Google account authentication and password recovery operations.
+- **Account Repository** – Stores account records and provides account lookup by ID, email, username and Google account ID.
+- **Password Reset Service** – Generates, verifies, consumes and invalidates password reset tokens.
 - **Session Middleware** – Creates and manages server-side sessions and issues signed session cookies.
-- **Passport Serialization** – Stores the authenticated account ID in the session.
-- **Passport Deserialization** – Resolves the account associated with the stored session ID on subsequent requests.
+- **Passport Serialization** – Stores account identity and session version information in the session.
+- **Passport Deserialization** – Validates the stored identity and session version before restoring authenticated account information.
 - **Authentication Middleware** – Exposes authenticated account information to route handlers and view templates.
 
 The session cookie contains a signed session identifier rather than account credentials or a serialized authentication token.
@@ -79,11 +84,15 @@ The session cookie contains a signed session identifier rather than account cred
 | GET    | `/register` | Displays the registration form                                                                  |
 | POST   | `/register` | Validates registration data, creates an account and automatically authenticates the new account |
 
-Registration validates the submitted username and password, hashes the password using Node.js `scrypt` and stores the account in the account repository.
+Registration accepts an email address, username and password.
 
-Usernames are checked for uniqueness without regard to letter case.
+Email addresses are normalized and checked for uniqueness. Usernames are checked for uniqueness without regard to letter case.
+
+Passwords are hashed using Node.js `scrypt` before account creation.
 
 After successful registration, Passport establishes an authenticated session and the application redirects the user to `/protected`.
+
+Registration requests are protected by same-origin validation and a dedicated rate limiter.
 
 ### Login
 
@@ -92,13 +101,44 @@ After successful registration, Passport establishes an authenticated session and
 | GET    | `/login` | Displays the login form                              |
 | POST   | `/login` | Authenticates the user using Passport Local Strategy |
 
-The Local Strategy delegates credential verification to the authentication service.
+The Local Strategy uses the submitted email address and password and delegates credential verification to the authentication service.
 
-The application uses the same authentication error message for unknown usernames and incorrect passwords. A dummy password hash is used for unknown usernames to reduce timing differences between authentication failure scenarios.
+Email addresses are matched without regard to letter case.
+
+The application uses the same authentication error message for unknown email addresses and incorrect passwords. A dummy password hash is used for nonexistent accounts to reduce timing differences between authentication failure scenarios.
 
 After successful authentication, Passport logs the user in and establishes a session. The session is explicitly saved before the application redirects the user to `/protected`.
 
 Repeated login attempts are restricted by the authentication rate limiter.
+
+### Google OAuth 2.0 Authentication
+
+Google authentication is optional and is enabled only when both `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are configured.
+
+| Method | Endpoint                | Description                         |
+| ------ | ----------------------- | ----------------------------------- |
+| GET    | `/auth/google`          | Starts Google OAuth authentication  |
+| GET    | `/auth/google/callback` | Processes the Google OAuth callback |
+
+The Google strategy requests the user's profile and email information and uses OAuth state validation to protect the authorization flow.
+
+Google account authentication requires a verified email address.
+
+When a Google account is authenticated:
+
+- An existing account linked to the Google ID is returned.
+- If an account with the verified email already exists, the Google identity is linked to that account.
+- Otherwise, a new Google-only account is created.
+
+A Google identity cannot be linked to an account that is already associated with a different Google ID.
+
+Google-only accounts do not have a local password hash and cannot authenticate through the local password login flow.
+
+When Google OAuth is disabled, both Google authentication endpoints return `404 Not Found`, and the Google login link is not displayed.
+
+Successful Google authentication establishes a Passport session and redirects the user to `/protected`.
+
+If the user denies authorization or the OAuth callback does not return an account, the application redirects to `/login?error=google`.
 
 ### Protected Route
 
@@ -116,13 +156,16 @@ The protected page displays the authenticated username.
 
 ### Session Serialization and Deserialization
 
-Passport stores only the account ID in the session through `serializeUser`.
+Passport stores an account identity object containing:
 
-On subsequent requests, `deserializeUser` retrieves the account from the account repository using the stored ID.
+- Account ID.
+- Session version.
 
-This avoids storing complete account objects or password hashes in the session.
+The account ID is used to retrieve the account from the account repository during deserialization.
 
-If the account cannot be found, the session is not treated as an authenticated account.
+The session version is compared with the current account session version. If the versions do not match, the session is no longer accepted as authenticated.
+
+This mechanism allows the application to revoke existing sessions after a password reset without requiring individual session records to be located and deleted.
 
 ### Logout
 
@@ -148,8 +191,79 @@ The application configures:
 - Disabled uninitialized sessions.
 - Rolling session expiration.
 - Explicit session persistence before successful authentication redirects.
+- Session version validation during Passport deserialization.
 
 The current implementation uses the default in-memory session store provided by `express-session`. This is suitable for local development and testing, but it is not intended for production deployment. A persistent session store is required for production environments.
+
+## Password Recovery
+
+The application implements email-based password recovery using one-time reset tokens.
+
+### Password Reset Routes
+
+| Method | Endpoint                    | Description                                                  |
+| ------ | --------------------------- | ------------------------------------------------------------ |
+| GET    | `/forgot-password`          | Displays the password recovery form                          |
+| POST   | `/forgot-password`          | Requests a password reset email                              |
+| GET    | `/reset-password?token=...` | Validates the reset token and displays the new password form |
+| POST   | `/reset-password`           | Validates the token and updates the account password         |
+
+### Reset Token Lifecycle
+
+Password reset tokens are generated using Node.js cryptographic random bytes.
+
+The token implementation includes:
+
+- 32 cryptographically random bytes encoded as hexadecimal.
+- SHA-256 hashing before token storage.
+- Configurable token expiration.
+- One active reset token per account.
+- Automatic invalidation of a previous token when a new one is created.
+- One-time token consumption.
+- Removal of expired tokens during token lookup.
+
+The original token is delivered to the account email address. Only its hash is stored in the password reset repository.
+
+The reset page uses `Cache-Control: no-store` and `Referrer-Policy: no-referrer` response headers to reduce the risk of token exposure through caching and referrer information.
+
+### Password Reset Security
+
+The public password recovery response is identical whether the submitted email address belongs to an existing account or not.
+
+This prevents the endpoint from revealing account existence.
+
+Password reset requests and token submission attempts are protected by separate rate limiters.
+
+After a successful password reset:
+
+- The new password is hashed using `scrypt`.
+- The reset token is consumed and cannot be reused.
+- Other active reset tokens for the account are invalidated.
+- The account session version is incremented.
+- Previously authenticated sessions are rejected during subsequent Passport deserialization.
+
+The user must authenticate again with the new password.
+
+## Email Delivery
+
+The application uses Nodemailer to send password recovery messages through an optional SMTP transport.
+
+SMTP configuration is managed through environment variables:
+
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_SECURE`
+- `SMTP_USER`
+- `SMTP_PASSWORD`
+- `SMTP_FROM`
+
+The mail service creates its SMTP transporter lazily and reuses it after initialization.
+
+SMTP authentication is optional, allowing both authenticated SMTP servers and unauthenticated relay configurations.
+
+The application can start without SMTP configuration. Password recovery requests still return the same generic public response, while email delivery failures are logged internally.
+
+Actual password recovery email delivery requires a working SMTP configuration.
 
 ## Security Features
 
@@ -161,11 +275,11 @@ The application uses Node.js `crypto.scrypt` with randomly generated salts to de
 
 Password verification uses `timingSafeEqual()` to compare derived and stored hashes.
 
-The authentication service also performs password verification against a dummy hash when a username does not exist, reducing timing differences between authentication failure scenarios.
+The authentication service also performs password verification against a dummy hash when an email address does not exist, reducing timing differences between authentication failure scenarios.
 
 ### CSRF Protection
 
-State-changing authentication and theme routes use same-origin request validation.
+State-changing authentication, password recovery and theme routes use same-origin request validation.
 
 The `requireSameOrigin` middleware:
 
@@ -176,22 +290,30 @@ The `requireSameOrigin` middleware:
 
 The middleware does not apply indiscriminately to every application route; its scope is determined by the routes on which it is mounted.
 
+Google OAuth uses Passport's OAuth state validation as an additional protection for the authorization callback flow.
+
 ### Authentication Rate Limiting
 
-Login and registration endpoints use `express-rate-limit` to restrict repeated attempts.
+The application uses `express-rate-limit` to restrict repeated authentication and password recovery attempts.
 
-The rate-limit window and maximum number of attempts are configurable through environment variables.
+Login, registration, password reset requests and password reset submissions use separate rate limiter instances.
 
 The default configuration is:
 
-- **Window:** 15 minutes (`900000` milliseconds).
-- **Maximum attempts:** 10 within the configured window.
+| Rate Limit                 | Window     | Maximum Attempts |
+| -------------------------- | ---------- | ---------------- |
+| Login                      | 15 minutes | 10               |
+| Registration               | 15 minutes | 10               |
+| Password reset requests    | 15 minutes | 5                |
+| Password reset submissions | 15 minutes | 10               |
 
-Successful requests are excluded from the attempt count, while failed requests contribute to the rate limit.
+Successful login and registration requests are excluded from their respective attempt counts.
 
-Login and registration use separate rate-limit instances with independent counters, while sharing the same configuration values.
+Password reset requests and submissions count all requests, including unsuccessful ones.
 
-When the configured limit is exceeded, the application responds with `429 Too Many Requests`.
+Rate limit windows and maximum attempts are configurable through environment variables.
+
+When a configured limit is exceeded, the application responds with `429 Too Many Requests`.
 
 ### Request Logging
 
@@ -271,14 +393,20 @@ Unsupported HTTP methods and unmatched routes are handled by the application's n
 
 Additional endpoints demonstrate authentication and access-control middleware:
 
-| Method | Endpoint           | Description                                        |
-| ------ | ------------------ | -------------------------------------------------- |
-| POST   | `/users/strict`    | Demonstrates strict user authentication middleware |
-| POST   | `/articles/strict` | Demonstrates strict article access control         |
+| Method | Endpoint           | Description                                         |
+| ------ | ------------------ | --------------------------------------------------- |
+| POST   | `/users/strict`    | Demonstrates required strict authentication         |
+| POST   | `/articles/strict` | Demonstrates required strict article access control |
 
-The strict article endpoint accepts POST requests with an Authorization header using the Basic scheme. The middleware also contains role-based DELETE authorization logic, requiring the `admin` role when strict access is enabled for deletion operations.
+The user routes apply `demoAuth` and `strictAuth` middleware to POST, PUT and DELETE operations. Strict authentication can be required through the `x-require-auth: true` request header.
 
-These endpoints demonstrate middleware behavior and are not intended for production authentication or authorization.
+The article routes use `demoAuth` and `demoArticleAccess` middleware for POST, PUT and DELETE operations. Strict article access can be enabled through the `x-require-strict-access: true` request header.
+
+In strict article mode, the middleware checks the Authorization header for the Basic scheme. For DELETE requests, the second part of the header must be `admin`.
+
+The regular article routes use demonstration access mode, which allows the operation without strict credential checks. The regular user routes still apply the strict authentication middleware, but do not require the strict mode flag by default.
+
+These endpoints demonstrate middleware composition, conditional access checks and request-level authorization behavior. They are not intended for production authentication or authorization.
 
 ## Installation and Configuration
 
@@ -313,7 +441,38 @@ Copy the generated value into `SESSION_SECRET` in `.env`.
 
 The application validates its environment configuration at startup. The `.env.example` file documents the available settings and their default values.
 
-The `.env` file contains local configuration and secrets and must not be committed to version control.
+### Environment Variables
+
+| Variable                              | Description                                                                              | Default                                                |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `NODE_ENV`                            | Application environment                                                                  | `development`                                          |
+| `PORT`                                | HTTP server port                                                                         | `3000`                                                 |
+| `TRUST_PROXY`                         | Number of trusted proxy hops                                                             | `0`                                                    |
+| `SESSION_SECRET`                      | Base64-encoded session signing secret containing at least 64 random bytes                | Required                                               |
+| `SESSION_MAX_AGE_MS`                  | Session lifetime in milliseconds                                                         | `86400000`                                             |
+| `COOKIE_SECURE`                       | Enables the Secure cookie attribute                                                      | `false` in development and test; `true` in production  |
+| `COOKIE_SAME_SITE`                    | Session and theme cookie SameSite policy                                                 | `lax`                                                  |
+| `AUTH_LOGIN_WINDOW_MS`                | Login and registration rate limit window                                                 | `900000`                                               |
+| `AUTH_LOGIN_MAX_ATTEMPTS`             | Login and registration request limit                                                     | `10`                                                   |
+| `SMTP_HOST`                           | SMTP server hostname                                                                     | Empty                                                  |
+| `SMTP_PORT`                           | SMTP server port                                                                         | `587`                                                  |
+| `SMTP_SECURE`                         | Enables implicit TLS for SMTP                                                            | `false`                                                |
+| `SMTP_USER`                           | SMTP authentication username                                                             | Empty                                                  |
+| `SMTP_PASSWORD`                       | SMTP authentication password                                                             | Empty                                                  |
+| `SMTP_FROM`                           | Sender email address                                                                     | Empty                                                  |
+| `PASSWORD_RESET_TOKEN_TTL_MS`         | Password reset token lifetime                                                            | `900000`                                               |
+| `PASSWORD_RESET_WINDOW_MS`            | Password reset rate limit window                                                         | `900000`                                               |
+| `PASSWORD_RESET_REQUEST_MAX_ATTEMPTS` | Maximum password reset requests per window                                               | `5`                                                    |
+| `PASSWORD_RESET_MAX_ATTEMPTS`         | Maximum password reset submissions per window                                            | `10`                                                   |
+| `APP_BASE_URL`                        | Public application origin used to generate password reset links and Google callback URLs | `http://localhost:3000` (HTTPS required in production) |
+| `GOOGLE_CLIENT_ID`                    | Google OAuth client ID                                                                   | Empty                                                  |
+| `GOOGLE_CLIENT_SECRET`                | Google OAuth client secret                                                               | Empty                                                  |
+
+In production, `APP_BASE_URL` must use HTTPS, and secure cookies must be enabled. The application validates these settings during startup. Setting `COOKIE_SAME_SITE=none` also requires secure cookies.
+
+Google OAuth is enabled only when both Google credentials are configured.
+
+SMTP configuration is optional. When SMTP is not configured, the application can still start, but password recovery emails cannot be delivered.
 
 ## Running the Application
 
@@ -331,11 +490,22 @@ npm run dev
 
 By default, the application listens on port `3000`.
 
-No external database, Redis server or additional infrastructure is required to run the application.
+No external database, Redis server or additional infrastructure is required for local development and testing.
 
-The default in-memory session store provided by `express-session` is used. Sessions are not persistent across server restarts, and this store is not suitable for production deployment.
+The current implementation uses in-memory repositories for account records and password reset tokens, together with the default in-memory session store provided by `express-session`.
+
+Consequently:
+
+- Account records are lost when the application process restarts.
+- Password reset tokens are not persistent.
+- Sessions are not persistent across server restarts.
+- The application is not configured for multi-instance deployment.
+
+Persistent repositories and a production-ready session store are required for production deployment.
 
 ## Automated Testing
+
+The project uses Vitest and Supertest for automated unit and HTTP integration tests.
 
 Run the complete test suite:
 
@@ -355,23 +525,88 @@ Generate test coverage:
 npm run test:coverage
 ```
 
-The automated tests use Vitest and Supertest and currently cover 14 test cases.
+The test suite currently contains **58 tests across 8 test files**.
 
-**Authentication and session integration tests:**
+### Account Repository Tests
+
+- Account creation and lookup.
+- Email and username uniqueness.
+- Google account lookup and linking.
+- Google identity uniqueness.
+- Account deletion and repository cleanup.
+- Google-only account handling.
+
+### Authentication and Session Tests
 
 - Rejecting access without an authenticated session.
-- Successful authentication and access to protected routes.
-- Rejection of incorrect passwords and nonexistent usernames.
+- Successful email-based authentication and access to protected routes.
+- Case-insensitive email authentication.
+- Rejection of incorrect passwords and nonexistent email addresses.
 - User registration and automatic authentication.
 - Session destruction and access denial after logout.
 - Rejection of session cookies with invalid signatures.
 - Session cookie attributes and expiration.
-- Rejection of requests with a foreign or missing Origin header.
-- Rejection of requests marked as cross-site through Fetch Metadata.
 
-**Password service tests:**
+### CSRF Protection Tests
+
+- Rejection of requests with a foreign Origin header.
+- Rejection of requests without an Origin header.
+- Rejection of requests marked as cross-site through Fetch Metadata.
+- Password recovery request protection.
+
+### Google Authentication Tests
+
+- Creation of Google-only accounts.
+- Authentication through an existing Google identity.
+- Linking Google identities to existing local accounts.
+- Rejection of unverified email addresses.
+- Rejection of invalid or missing Google identity data.
+- Prevention of linking a second Google identity to an already linked account.
+- Rejection of local password authentication for Google-only accounts.
+- Google OAuth disabled-mode route handling.
+- Conditional rendering of the Google authentication link.
+- OAuth authorization redirect parameters and state validation.
+- Handling of user authorization denial.
+
+### Password Reset Tests
+
+- Rendering password recovery and reset pages.
+- Validation of reset tokens.
+- Generic responses for existing and nonexistent email addresses.
+- Generation and delivery of one-time reset links.
+- Handling of email delivery failures.
+- Rejection of invalid and reused tokens.
+- Password updates and invalidation of previous reset tokens.
+- Revocation of existing sessions after password reset.
+
+### Email Service Tests
+
+- SMTP configuration handling.
+- Transport initialization and reuse.
+- Email delivery behavior.
+
+### Password Service Tests
 
 - Password hashing with the configured scrypt parameters.
 - Unique salts for identical passwords.
 - Successful verification of correct passwords and rejection of incorrect passwords.
 - Rejection of malformed and unsupported password hashes.
+
+## Limitations
+
+The application demonstrates authentication, session management, password recovery, OAuth integration and request protection mechanisms, but it is not a production-ready deployment.
+
+Current limitations include:
+
+- In-memory account and password reset repositories.
+- The default in-memory Express session store.
+- No persistent database or distributed session storage.
+- No automated end-to-end test against a real Google OAuth provider.
+- No automated integration test against a real SMTP server.
+- Demonstration-only strict-mode authorization endpoints.
+
+A production deployment would require persistent storage, a production session store, appropriate infrastructure configuration and real external provider credentials.
+
+## License
+
+This project is licensed under the GNU General Public License v3.0. See the `LICENSE` file for details.
