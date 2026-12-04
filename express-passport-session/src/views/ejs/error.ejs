@@ -1,0 +1,44 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Помилка <%= statusCode %></title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body class="<%= theme %>">
+    <main class="container">
+        <div class="card">
+            <div class="card-header">
+                <h1>Помилка <%= statusCode %></h1>
+            </div>
+
+            <div class="card-body">
+                <p><%= message %></p>
+
+                <% if (requestId) { %>
+                    <p>Ідентифікатор запиту: <%= requestId %></p>
+                <% } %>
+
+                <nav class="navigation">
+                    <a href="/" class="nav-link">🏠 На головну</a>
+
+                    <% if (isAuth) { %>
+                        <a href="/protected" class="nav-link">🔒 Захищений розділ</a>
+
+                        <form action="/logout" method="POST">
+                            <button type="submit" class="nav-link">Вийти</button>
+                        </form>
+                    <% } else { %>
+                        <a href="/login" class="nav-link">🔑 Увійти</a>
+                        <a href="/register" class="nav-link">📝 Реєстрація</a>
+                    <% } %>
+                </nav>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

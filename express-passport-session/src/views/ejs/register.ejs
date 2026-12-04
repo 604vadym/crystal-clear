@@ -1,0 +1,61 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Реєстрація</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body class="<%= theme %>">
+    <main class="container">
+        <div class="card">
+            <div class="card-header">
+                <h1>📝 Реєстрація</h1>
+            </div>
+
+            <div class="card-body">
+                <form action="/register" method="POST">
+                    <div>
+                        <label for="username">Ім'я користувача</label>
+                        <input
+                            id="username"
+                            name="username"
+                            type="text"
+                            minlength="3"
+                            maxlength="30"
+                            pattern="[a-zA-Z0-9_.-]+"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <div>
+                        <label for="password">Пароль</label>
+                        <input
+                            id="password"
+                            name="password"
+                            type="password"
+                            minlength="12"
+                            maxlength="128"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit">Створити обліковий запис</button>
+                </form>
+
+                <p>
+                    Уже маєте обліковий запис?
+                    <a href="/login">Увійти</a>
+                </p>
+
+                <p><a href="/">На головну</a></p>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

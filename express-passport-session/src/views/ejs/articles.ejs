@@ -1,0 +1,63 @@
+
+<!DOCTYPE html>
+<html lang="uk">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список статей - Express Сервер</title>
+    <link rel="icon" href="/favicon.ico">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body class="<%= theme %>">
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h1>📚 Статті</h1>
+                <div class="badge">Всього: <%= articles.length %></div>
+            </div>
+
+            <div class="card-body">
+                <% if (articles && articles.length > 0) { %>
+                    <div class="articles-list">
+                        <% articles.forEach(article => { %>
+                            <a href="/articles/<%= article.id %>" class="article-item">
+                                <div class="article-title">
+                                    <%= article.title %>
+                                </div>
+                                <div class="article-id">
+                                    ID: <%= article.id %>
+                                </div>
+                            </a>
+                        <% }) %>
+                    </div>
+                <% } else { %>
+                    <div class="empty-state">
+                        <h3>📭 Немає статей</h3>
+                        <p>Список статей порожній</p>
+                    </div>
+                <% } %>
+
+                <div class="navigation">
+                    <a href="/users" class="nav-link">👥 Переглянути користувачів</a>
+                    <a href="/theme" class="nav-link">🎨 Змінити тему</a>
+
+                    <% if (isAuth) { %>
+                        <a href="/protected" class="nav-link">🔒 Захищений розділ</a>
+                        <form action="/logout" method="POST">
+                            <button type="submit" class="nav-link">Вийти</button>
+                        </form>
+                    <% } else { %>
+                        <a href="/login" class="nav-link">🔑 Увійти</a>
+                        <a href="/register" class="nav-link">📝 Реєстрація</a>
+                    <% } %>
+
+                    <a href="/" class="nav-link">🏠 На головну</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+
+</html>
