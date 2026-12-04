@@ -314,13 +314,13 @@ The `.env` file is excluded from version control and must not be committed. The 
 1. Clone the repository:
 
     ```bash
-    git clone https://github.com/604vadym/express-homework-implementation.git
+    git clone https://github.com/604vadym/crystal-clear.git
     ```
 
-2. Navigate to the project directory:
+2. Navigate to the JWT implementation directory:
 
     ```bash
-    cd express-homework-implementation
+    cd crystal-clear/express-homework-implementation
     ```
 
 3. Install dependencies:
